@@ -36,4 +36,4 @@ async def secure_data(request: Request):
     return {"status": "success", "data_received": body}
 
 if __name__ == "__main__":
-    uvicorn.run("app.main:app", host="0.0.0.0", port=8000, reload=True)
+    uvicorn.run(app, host="0.0.0.0", port=8000)
