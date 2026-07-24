@@ -43,7 +43,7 @@ class TokenBucketRateLimiter:
                 # Rate limited
                 return False
                 
-        except redis.ConnectionError:
+        except Exception as e:
             # Fallback if Redis is down - allow traffic (fail open)
-            print("Warning: Redis connection failed, bypassing token bucket rate limit")
+            print(f"Warning: Redis error ({e}), bypassing token bucket rate limit")
             return True

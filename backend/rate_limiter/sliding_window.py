@@ -34,7 +34,7 @@ class SlidingWindowRateLimiter:
             else:
                 return False
                 
-        except redis.ConnectionError:
+        except Exception as e:
             # Fallback if Redis is down
-            print("Warning: Redis connection failed, bypassing sliding window rate limit")
+            print(f"Warning: Redis error ({e}), bypassing sliding window rate limit")
             return True
