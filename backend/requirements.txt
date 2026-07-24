@@ -1,0 +1,7 @@
+fastapi
+uvicorn
+prometheus-client
+redis
+scikit-learn
+pyjwt
+pydantic
