@@ -1,22 +1,38 @@
-from prometheus_client import Counter, Histogram, generate_latest
+from prometheus_client import Counter, Histogram, REGISTRY, generate_latest
 from fastapi import FastAPI
 from fastapi.responses import Response
 import time
+
+def get_or_create_counter(name: str, documentation: str, labelnames: list[str]) -> Counter:
+    if name in REGISTRY._names_to_collectors:
+        return REGISTRY._names_to_collectors[name]
+    try:
+        return Counter(name, documentation, labelnames)
+    except ValueError:
+        return REGISTRY._names_to_collectors[name]
+
+def get_or_create_histogram(name: str, documentation: str, labelnames: list[str]) -> Histogram:
+    if name in REGISTRY._names_to_collectors:
+        return REGISTRY._names_to_collectors[name]
+    try:
+        return Histogram(name, documentation, labelnames)
+    except ValueError:
+        return REGISTRY._names_to_collectors[name]
 
 class PrometheusMetrics:
     def __init__(self, app: FastAPI):
         self.app = app
         
-        # Define Metrics
-        self.request_count = Counter(
+        # Define Metrics safely
+        self.request_count = get_or_create_counter(
             'ares_requests_total', 'Total number of requests',
             ['method', 'endpoint', 'http_status']
         )
-        self.request_latency = Histogram(
+        self.request_latency = get_or_create_histogram(
             'ares_request_latency_seconds', 'Request latency in seconds',
             ['endpoint']
         )
-        self.threat_blocks = Counter(
+        self.threat_blocks = get_or_create_counter(
             'ares_threat_blocks_total', 'Total requests blocked by ARES layers',
             ['layer', 'reason']
         )
@@ -48,3 +64,4 @@ class PrometheusMetrics:
                 content=generate_latest(),
                 media_type="text/plain"
             )
+

@@ -1,10 +1,12 @@
-from fastapi import FastAPI, Header, Request
+from fastapi import FastAPI, Header, Request, HTTPException
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import HTMLResponse
 import uvicorn
 import sys
 import os
 import time
+import json
+from typing import Any
 
 # Adjust path so modules can be imported
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -13,14 +15,18 @@ from monitoring.prometheus import PrometheusMetrics
 from api.auth import API_KEY
 from rate_limiter.token_bucket import TokenBucketRateLimiter
 from concurrency.adaptive import AdaptiveConcurrencyLimiter
-from ai.risk_score import calculate_risk_score
-from fastapi import HTTPException
 from app.protection_config import is_protection_enabled
+from ares import create_engine
+from ares.api import create_router
+from ares.intelligence.engine import RequestContext
 
 app = FastAPI(title="ARES Backend API", description="Autonomous Cyber Defense Pipeline")
 
 # Initialize Prometheus metrics
 metrics = PrometheusMetrics(app)
+
+engine = create_engine()
+app.include_router(create_router(engine), prefix="/api/v1")
 
 # Initialize Security Components
 rate_limiter = TokenBucketRateLimiter(capacity=10, refill_rate=1.0)
@@ -35,24 +41,53 @@ async def serve_dashboard():
     with open(os.path.join(BASE_DIR, "static", "index.html"), "r") as f:
         return f.read()
 
-@app.get("/api/v1/health")
-async def health_check():
-    return {"status": "ok", "message": "ARES Backend is running."}
+def _get_header_value(request: Request, name: str, default: str = "unknown") -> str:
+    return request.headers.get(name, default)
+
+
+async def _read_json_body(request: Request) -> tuple[dict[str, Any], bytes]:
+    raw = await request.body()
+    if not raw:
+        return {}, raw
+    try:
+        return json.loads(raw.decode("utf-8")), raw
+    except Exception:
+        return {"raw_body": raw.decode("utf-8", errors="replace")}, raw
 
 @app.post("/api/v1/secure-endpoint")
 async def secure_data(request: Request, api_key: str | None = Header(default=None, alias="X-API-Key")):
     """
     Protected Endpoint
     """
-    client_ip = request.client.host
+    client_ip = request.client.host if request.client else "127.0.0.1"
+    body, raw_body = await _read_json_body(request)
+    user_agent = _get_header_value(request, "user-agent", "unknown")
+    jwt_subject = _get_header_value(request, "x-jwt-subject", "unknown")
+    country = _get_header_value(request, "x-country", "unknown")
+    autonomous_system = _get_header_value(request, "x-asn", "unknown")
+    api_key_id = "valid" if api_key and api_key == API_KEY else "invalid"
 
     if not is_protection_enabled():
-        body = await request.json()
+        context = RequestContext(
+            client_ip=client_ip,
+            endpoint=str(request.url.path),
+            method=request.method,
+            user_agent=user_agent,
+            api_key_id=api_key_id,
+            jwt_subject=jwt_subject,
+            country=country,
+            autonomous_system=autonomous_system,
+            payload=body,
+            request_size=len(raw_body),
+            node_id=engine.settings.node_id,
+            headers={key: value for key, value in request.headers.items()},
+        )
+        await engine.process_request(context)
         return {
             "status": "success",
             "mode": "unprotected",
             "data_received": body,
-            "security_analysis": {"risk_score": 0, "recommended_action": "ALLOW"},
+            "security_analysis": {"risk_score": 0, "recommended_action": "ALLOW", "distributed_mode": True},
         }
 
     if not api_key or api_key != API_KEY:
@@ -68,37 +103,47 @@ async def secure_data(request: Request, api_key: str | None = Header(default=Non
         metrics.threat_blocks.labels(layer="Load Protection", reason="Concurrency Limit Exceeded").inc()
         raise HTTPException(status_code=503, detail="Server overloaded, please try again later")
 
+    start_time = time.time()
     try:
-        start_time = time.time()
-        body = await request.json()
+        context = RequestContext(
+            client_ip=client_ip,
+            endpoint=str(request.url.path),
+            method=request.method,
+            user_agent=user_agent,
+            api_key_id=api_key_id,
+            jwt_subject=jwt_subject,
+            country=country,
+            autonomous_system=autonomous_system,
+            payload=body,
+            request_size=len(raw_body),
+            node_id=engine.settings.node_id,
+            headers={key: value for key, value in request.headers.items()},
+        )
+        analysis = await engine.process_request(context)
+        risk = analysis["model_assessment"]
+        policy = analysis["policy_decision"]
 
-        # 3. AI Threat Detection (Layer 7)
-        req_metrics = {
-            "req_rate": 5,
-            "payload_size": len(str(body)),
-            "error_rate": 0.0,
-            "unique_ips": 1,
-            "avg_latency": 0.02,
-        }
-
-        risk = calculate_risk_score(client_ip, req_metrics)
-        if risk["recommended_action"] == "BLOCK":
-            metrics.threat_blocks.labels(layer="AI Threat Detection", reason="High Risk Score").inc()
-            raise HTTPException(status_code=403, detail=f"Request blocked by AI. Risk Score: {risk['risk_score']}")
-
-        process_time = time.time() - start_time
-        concurrency_limiter.release(process_time)
+        if policy["action"] in {"PERMANENT_BLOCK", "TEMPORARY_BLOCK"}:
+            metrics.threat_blocks.labels(layer="Distributed Threat Intelligence", reason=policy["reason"]).inc()
+            raise HTTPException(status_code=403 if policy["action"] == "PERMANENT_BLOCK" else 429, detail=policy["reason"])
+        if policy["action"] in {"CAPTCHA", "CHALLENGE", "ISOLATE"}:
+            metrics.threat_blocks.labels(layer="Distributed Threat Intelligence", reason=policy["action"]).inc()
 
         return {
             "status": "success",
             "mode": "protected",
             "data_received": body,
-            "security_analysis": risk,
+            "security_analysis": {
+                **risk,
+                "policy_decision": policy,
+                "autonomous_response": analysis["autonomous_response"],
+                "campaign": analysis["campaign"],
+                "federated_packet": analysis["federated_packet"],
+            },
         }
 
-    except Exception as e:
-        concurrency_limiter.release(0.0)
-        raise e
+    finally:
+        concurrency_limiter.release(time.time() - start_time)
 
 if __name__ == "__main__":
     uvicorn.run(app, host="0.0.0.0", port=8000)

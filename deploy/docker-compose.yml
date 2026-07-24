@@ -1,0 +1,70 @@
+version: '3.8'
+
+services:
+  redis-bus:
+    image: redis:7-alpine
+    container_name: ares-redis-bus
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  ares-node-a:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    container_name: ares-node-a
+    environment:
+      ARES_CLUSTER_NAME: "ares-enterprise-network"
+      ARES_INSTANCE_REGION: "us-east-1"
+      ARES_PROTECTION_ENABLED: "1"
+      ARES_MESSAGE_BUS_BACKEND: "redis"
+      ARES_REDIS_URL: "redis://redis-bus:6379/0"
+      ARES_ENABLE_PERSISTENCE: "1"
+      ARES_INTELLIGENCE_DB: "/data/node_a_intelligence.db"
+    volumes:
+      - ares-data-a:/data
+    ports:
+      - "8000:8000"
+    depends_on:
+      redis-bus:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health')\""]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  ares-node-b:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    container_name: ares-node-b
+    environment:
+      ARES_CLUSTER_NAME: "ares-enterprise-network"
+      ARES_INSTANCE_REGION: "eu-west-1"
+      ARES_PROTECTION_ENABLED: "1"
+      ARES_MESSAGE_BUS_BACKEND: "redis"
+      ARES_REDIS_URL: "redis://redis-bus:6379/0"
+      ARES_ENABLE_PERSISTENCE: "1"
+      ARES_INTELLIGENCE_DB: "/data/node_b_intelligence.db"
+    volumes:
+      - ares-data-b:/data
+    ports:
+      - "8001:8000"
+    depends_on:
+      redis-bus:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health')\""]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  ares-data-a:
+  ares-data-b:
+

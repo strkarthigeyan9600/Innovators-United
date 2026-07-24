@@ -1,109 +1,200 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ARES Cyber Defense Dashboard</title>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ARES Global Threat Intelligence</title>
     <style>
         :root {
-            --bg-color: #0f172a;
-            --panel-bg: #1e293b;
-            --text-main: #f8fafc;
-            --text-muted: #94a3b8;
-            --accent-glow: #38bdf8;
-            --alert-glow: #ef4444;
-            --success-glow: #10b981;
+            --bg: #07111f;
+            --bg2: #0d1d33;
+            --panel: rgba(10, 22, 39, 0.82);
+            --panel-border: rgba(125, 185, 255, 0.14);
+            --text: #edf5ff;
+            --muted: #92a7c3;
+            --accent: #72d6ff;
+            --accent-2: #8e9bff;
+            --warn: #ff9f43;
+            --danger: #ff5d73;
+            --good: #48d597;
+            --shadow: 0 24px 80px rgba(0, 0, 0, 0.42);
         }
+        * { box-sizing: border-box; }
         body {
-            background-color: var(--bg-color);
-            color: var(--text-main);
-            font-family: 'Inter', system-ui, -apple-system, sans-serif;
             margin: 0;
-            padding: 2rem;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
+            min-height: 100vh;
+            color: var(--text);
+            font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+            background:
+                radial-gradient(circle at top left, rgba(114, 214, 255, 0.16), transparent 26%),
+                radial-gradient(circle at 80% 10%, rgba(142, 155, 255, 0.16), transparent 24%),
+                linear-gradient(160deg, var(--bg), var(--bg2));
         }
-        h1 {
-            font-weight: 700;
-            letter-spacing: -0.5px;
-            margin-bottom: 2rem;
-            text-shadow: 0 0 10px rgba(56, 189, 248, 0.3);
-        }
-        .dashboard-grid {
+        .shell { max-width: 1440px; margin: 0 auto; padding: 28px; }
+        .hero {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-            gap: 1.5rem;
-            width: 100%;
-            max-width: 1200px;
+            gap: 16px;
+            grid-template-columns: 1.6fr 1fr;
+            align-items: end;
+            margin-bottom: 22px;
         }
-        .panel {
-            background: var(--panel-bg);
-            border-radius: 12px;
-            padding: 1.5rem;
-            border: 1px solid rgba(255, 255, 255, 0.05);
-            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
-            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        .title { font-size: clamp(2.2rem, 4vw, 4.4rem); line-height: 0.95; margin: 0; letter-spacing: -0.05em; }
+        .subtitle { color: var(--muted); max-width: 62ch; margin: 10px 0 0; font-size: 1rem; }
+        .status-card, .panel {
+            background: var(--panel);
+            border: 1px solid var(--panel-border);
+            border-radius: 20px;
+            box-shadow: var(--shadow);
+            backdrop-filter: blur(16px);
         }
-        .panel:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
-        }
-        .stat-value {
-            font-size: 2.5rem;
-            font-weight: 800;
-            margin: 0.5rem 0;
-        }
-        .stat-label {
-            color: var(--text-muted);
-            font-size: 0.875rem;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-        }
-        .status-indicator {
-            display: inline-block;
-            width: 12px;
-            height: 12px;
-            border-radius: 50%;
-            background-color: var(--success-glow);
-            box-shadow: 0 0 10px var(--success-glow);
-            animation: pulse 2s infinite;
-        }
-        @keyframes pulse {
-            0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.4); }
-            70% { box-shadow: 0 0 0 10px rgba(16, 185, 129, 0); }
-            100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+        .status-card { padding: 18px 20px; }
+        .status-row { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+        .pulse { width: 12px; height: 12px; border-radius: 999px; background: var(--good); box-shadow: 0 0 0 0 rgba(72, 213, 151, 0.55); animation: pulse 2s infinite; }
+        @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(72, 213, 151, 0.55); } 70% { box-shadow: 0 0 0 14px rgba(72, 213, 151, 0); } 100% { box-shadow: 0 0 0 0 rgba(72, 213, 151, 0); } }
+        .status-title { font-weight: 700; }
+        .status-meta { color: var(--muted); font-size: 0.95rem; }
+        .grid { display: grid; gap: 16px; grid-template-columns: repeat(12, 1fr); }
+        .panel { padding: 18px; min-height: 120px; }
+        .panel h2 { margin: 0 0 10px; font-size: 0.98rem; color: var(--muted); font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; }
+        .metric { font-size: clamp(2rem, 3vw, 3.2rem); font-weight: 800; letter-spacing: -0.05em; }
+        .metric.good { color: var(--good); }
+        .metric.warn { color: var(--warn); }
+        .metric.danger { color: var(--danger); }
+        .span-3 { grid-column: span 3; }
+        .span-4 { grid-column: span 4; }
+        .span-5 { grid-column: span 5; }
+        .span-6 { grid-column: span 6; }
+        .span-7 { grid-column: span 7; }
+        .span-8 { grid-column: span 8; }
+        .span-12 { grid-column: span 12; }
+        .list { display: grid; gap: 10px; margin-top: 12px; }
+        .list-item { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 12px 14px; border-radius: 14px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); color: var(--muted); }
+        .badge { padding: 6px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+        .badge.good { background: rgba(72, 213, 151, 0.14); color: var(--good); }
+        .badge.warn { background: rgba(255, 159, 67, 0.14); color: var(--warn); }
+        .badge.danger { background: rgba(255, 93, 115, 0.14); color: var(--danger); }
+        .badge.neutral { background: rgba(114, 214, 255, 0.14); color: var(--accent); }
+        .timeline { display: grid; gap: 10px; margin-top: 12px; }
+        .timeline-item { padding: 12px 14px; border-radius: 14px; background: rgba(255,255,255,0.025); border: 1px solid rgba(255,255,255,0.06); }
+        .timeline-item strong { display: block; margin-bottom: 4px; }
+        .small { color: var(--muted); font-size: 0.9rem; }
+        @media (max-width: 1100px) {
+            .hero { grid-template-columns: 1fr; }
+            .span-3, .span-4, .span-5, .span-6, .span-7, .span-8 { grid-column: span 12; }
         }
     </style>
 </head>
 <body>
-    <h1>ARES Security Telemetry</h1>
-    <div style="margin-bottom: 2rem;">
-        <span class="status-indicator"></span>
-        <span style="margin-left: 0.5rem; color: var(--success-glow); font-weight: 500;">System Active - All Layers Online</span>
-    </div>
-    
-    <div class="dashboard-grid">
-        <div class="panel">
-            <div class="stat-label">Total Requests (24h)</div>
-            <div class="stat-value" id="total-reqs">0</div>
-        </div>
-        <div class="panel">
-            <div class="stat-label">Threats Mitigated</div>
-            <div class="stat-value" id="threats-blocked" style="color: var(--alert-glow); text-shadow: 0 0 10px rgba(239, 68, 68, 0.3);">0</div>
-        </div>
-        <div class="panel">
-            <div class="stat-label">Average Latency</div>
-            <div class="stat-value" id="avg-latency" style="color: var(--accent-glow); text-shadow: 0 0 10px rgba(56, 189, 248, 0.3);">0 ms</div>
-        </div>
+    <div class="shell">
+        <section class="hero">
+            <div>
+                <h1 class="title">ARES Global Threat Intelligence</h1>
+                <p class="subtitle">Distributed, self-learning API defense with federated updates, campaign correlation, reputation tracking, and autonomous policy adaptation. This dashboard reflects the current node and the broader intelligence network.</p>
+            </div>
+            <div class="status-card">
+                <div class="status-row"><span class="pulse"></span><span class="status-title">Live cluster telemetry</span></div>
+                <div class="status-meta" id="health-line">Loading health snapshot...</div>
+            </div>
+        </section>
+
+        <section class="grid" id="grid">
+            <article class="panel span-3"><h2>Node Health</h2><div class="metric good" id="node-health">0</div><div class="small" id="node-id">node</div></article>
+            <article class="panel span-3"><h2>Campaigns</h2><div class="metric warn" id="campaign-count">0</div><div class="small">active correlated campaigns</div></article>
+            <article class="panel span-3"><h2>Model Version</h2><div class="metric" id="model-version">1.0.0</div><div class="small" id="model-samples">0 samples</div></article>
+            <article class="panel span-3"><h2>Policy Version</h2><div class="metric danger" id="policy-version">1.0.0</div><div class="small" id="federated-version">federated sync pending</div></article>
+
+            <article class="panel span-6"><h2>AI Threat Forecast (Sequence Model)</h2><div class="timeline" id="prediction-card">Loading AI forecast...</div></article>
+            <article class="panel span-6"><h2>Knowledge Graph Topology & Cypher</h2><div class="list" id="graph-list"></div></article>
+            <article class="panel span-7"><h2>Attack Timeline</h2><div class="timeline" id="timeline"></div></article>
+            <article class="panel span-5"><h2>Top Reputation Signals</h2><div class="list" id="reputation-list"></div></article>
+            <article class="panel span-12"><h2>Global Attack Heatmap & Regional Telemetry</h2><div class="list" id="map-list" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px;"></div></article>
+        </section>
     </div>
 
     <script>
-        // Simulate real-time updates for demonstration
-        setInterval(() => {
-            const reqs = document.getElementById('total-reqs');
-            reqs.innerText = parseInt(reqs.innerText) + Math.floor(Math.random() * 5);
-        }, 2000);
+        const fmt = value => typeof value === 'number' ? value.toLocaleString(undefined, { maximumFractionDigits: 2 }) : value;
+
+        async function loadDashboard() {
+            try {
+                const [health, analytics, campaigns, prediction, graphData] = await Promise.all([
+                    fetch('/api/v1/health').then(r => r.json()),
+                    fetch('/api/v1/analytics').then(r => r.json()),
+                    fetch('/api/v1/campaigns').then(r => r.json()),
+                    fetch('/api/v1/threat/predict').then(r => r.json()),
+                    fetch('/api/v1/graph/query?cypher=true').then(r => r.json())
+                ]);
+
+                document.getElementById('health-line').textContent = `${health.cluster_name} • ${health.message_bus} • ${health.events_processed} events processed`;
+                document.getElementById('node-id').textContent = health.node_id;
+                document.getElementById('node-health').textContent = health.status === 'ok' ? 'UP' : 'DOWN';
+                document.getElementById('campaign-count').textContent = campaigns.total_campaigns ?? 0;
+                document.getElementById('model-version').textContent = analytics.model_accuracy_proxy?.model_version ?? 'unknown';
+                document.getElementById('policy-version').textContent = analytics.learning_progress?.policy_version ?? 'unknown';
+                document.getElementById('model-samples').textContent = `${fmt(analytics.model_accuracy_proxy?.sample_count ?? 0)} samples`;
+                document.getElementById('federated-version').textContent = `${analytics.learning_progress?.reputation_records ?? 0} reputation records`;
+
+                // Render AI Threat Forecast Card
+                const predCard = document.getElementById('prediction-card');
+                predCard.innerHTML = `
+                    <div class="timeline-item">
+                        <strong>Target Endpoint: ${prediction.target_endpoint}</strong>
+                        <div class="small">Severity: <span class="badge ${prediction.predicted_severity === 'critical' || prediction.predicted_severity === 'high' ? 'danger' : 'warn'}">${prediction.predicted_severity}</span> | Action: ${prediction.recommended_policy_action} | Confidence: ${fmt(prediction.confidence * 100)}%</div>
+                        <div class="small" style="margin-top:4px;">Vector: <strong>${prediction.expected_attack_vector}</strong> | EWMA Delta: +${fmt(prediction.predicted_risk_delta)}</div>
+                    </div>
+                `;
+
+                // Render Timeline
+                const timeline = document.getElementById('timeline');
+                timeline.innerHTML = '';
+                (analytics.attack_timeline || []).slice(0, 8).forEach(item => {
+                    const el = document.createElement('div');
+                    el.className = 'timeline-item';
+                    el.innerHTML = `<strong>${item.attack_type} • ${item.decision}</strong><div class='small'>${item.client_ip} • risk ${fmt(item.risk_score)} • ${item.endpoint}</div>`;
+                    timeline.appendChild(el);
+                });
+
+                // Render Reputation
+                const reputationList = document.getElementById('reputation-list');
+                reputationList.innerHTML = '';
+                (analytics.global_attack_map ? Object.entries(analytics.global_attack_map) : []).slice(0, 8).forEach(([key, value]) => {
+                    const el = document.createElement('div');
+                    el.className = 'list-item';
+                    el.innerHTML = `<span>${key}</span><span class='badge neutral'>${fmt(value)}</span>`;
+                    reputationList.appendChild(el);
+                });
+
+                // Render Map Heatmap
+                const mapList = document.getElementById('map-list');
+                mapList.innerHTML = '';
+                Object.entries(analytics.heatmaps || {}).slice(0, 8).forEach(([country, count]) => {
+                    const el = document.createElement('div');
+                    el.className = 'list-item';
+                    el.innerHTML = `<span>${country}</span><span class='badge good'>${fmt(count)}</span>`;
+                    mapList.appendChild(el);
+                });
+
+                // Render Knowledge Graph Topology
+                const graph = document.getElementById('graph-list');
+                graph.innerHTML = '';
+                const graphSummary = graphData.summary || {};
+                [
+                    ['Graph Nodes', graphSummary.node_count ?? 0],
+                    ['Graph Edges', graphSummary.edge_count ?? 0],
+                    ['Cypher Statements', (graphData.cypher_export || []).length],
+                    ['Active Campaigns', campaigns.active_campaigns ?? 0],
+                ].forEach(([label, value]) => {
+                    const el = document.createElement('div');
+                    el.className = 'list-item';
+                    el.innerHTML = `<span>${label}</span><span class='badge warn'>${fmt(value)}</span>`;
+                    graph.appendChild(el);
+                });
+            } catch (error) {
+                document.getElementById('health-line').textContent = `Unable to load telemetry: ${error}`;
+            }
+        }
+
+        loadDashboard();
+        setInterval(loadDashboard, 10000);
     </script>
 </body>
 </html>
